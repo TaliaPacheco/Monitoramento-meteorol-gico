@@ -1,231 +1,110 @@
+# Weather Dashboard
 
-Visão geral do projeto - Dashboard Weather System.
+Sistema de **monitoramento meteorológico em tempo real** com arquitetura de microsserviços, busca de clima por cidade, recomendação de Pokémon por condição climática e análise com IA.
 
+## Objetivo
 
-## 🎯 Objetivo
+Monitorar dados climáticos de qualquer cidade do mundo em tempo real, com dashboard interativo, mapa dinâmico, insights gerados por IA (OpenAI) e recomendações gamificadas com Pokémon baseadas no clima atual.
 
-Criar um **sistema de monitoramento meteorológico em tempo real** com arquitetura moderna de microsserviços, integrando dados climáticos, análise com IA e recomendações gamificadas com Pokémon.
-
-## 📦 Entregáveis
-
-| Item | Status | Descrição |
-|------|--------|-----------|
-| 🎨 Frontend React | ✅ Completo | Dashboard interativo com mapa |
-| 🔙 Backend NestJS | ✅ Completo | API RESTful com autenticação JWT |
-| 🟦 Worker Go | ✅ Completo | Consumer high-performance |
-| 🐍 Collector Python | ✅ Completo | Coletor automático de dados |
-| 📨 RabbitMQ | ✅ Completo | Message broker |
-| 🗂️ MongoDB | ✅ Completo | Base de dados |
-| 📚 Documentação | ✅ Completo | 6 READMEs detalhados |
-| 🐳 Docker Compose | ✅ Completo | Orquestração |
-
-## 🏗️ Arquitetura de Alto Nível
+## Arquitetura
 
 ```
-┌─────────────────────────────────────────────┐
-│      FRONTEND - React/TypeScript/Vite       │
-│              Port 5173                      │
-│   • Dashboard  • Mapa  • Auth  • Export     │
-└─────────────────────▲───────────────────────┘
-                      │ HTTP
-                      │
-┌─────────────────────┴───────────────────────┐
-│    BACKEND - NestJS                         │
-│      Port 3000                              │────┐
-│ • Users  • Weather CRUD  • Pokémon API      │    │
-│ • OpenAI Insights  • Exports (Excel)        │    │
-└──────────────────▲──────────────────────────┘    │
-        Mongoose  │                                │ Mongoose
-                  │ HTTP                           │
-              ┌───┴────────┐                       │
-              │            │                       │
-              │  WORKER    │                       │
-              │   (Go)     │                       │
-              │            │                       │
-              └───▲────────┘                       │
-                  │                                │
-                  │ AMQP                           │
-                  │                                │
-            ┌─────┴─────────┐                      │
-            │   RabbitMQ    │                      │
-            │   Port 5672   │                      │
-            │ Queue: weather│                      │
-            └─────▲─────────┘                      │
-                  │                                │
-                  │ AMQP                           │
-                  │                                │
-        ┌─────────┴────────┐                       │
-        │   COLLECTOR      │                       │
-        │   Python Cron    │                       │
-        │  • 1x/minuto     │                       │
-        │  • OpenWeather   │                       │
-        │  • Publica msg   │                       │
-        └──────────────────┘                       │
-                                                   │
-┌──────────────────────────────────────────────────▼──┐
-│      DATABASE - MongoDB                             │
-│      Port 27017                                     │
-│  • Mongoose Connection                              │
-│  • Users  • Weather Logs  • Collections             │
-└─────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────┐
+│       FRONTEND - React 19 / TypeScript / Vite    │
+│                   Port 5173                      │
+│  Dashboard  Mapa  Auth  Busca por cidade  Export │
+│  Tema Light/Dark  Pokémon por clima              │
+└───────────────────────▲──────────────────────────┘
+                        │ HTTP
+┌───────────────────────┴──────────────────────────┐
+│       BACKEND - NestJS 11 / TypeScript           │
+│                   Port 3000                      │
+│  Auth (JWT)  Weather CRUD  Weather Live Search   │
+│  Pokémon by Type  OpenAI Insights  Export CSV/XLS│
+└──────┬───────────────────────────────────────────┘
+       │ Mongoose
+       │
+       │    ┌──────────┐    AMQP    ┌────────────────┐
+       │    │  Worker   │◄──────────│   RabbitMQ     │
+       │    │   (Go)    │           │   Port 5672    │
+       │    └─────┬─────┘           └───────▲────────┘
+       │          │ HTTP POST                │ AMQP
+       │          │ /api/weather/logs        │
+       │          ▼                  ┌───────┴────────┐
+       │    ┌─────────────┐         │   Collector     │
+       │    │  NestJS API │         │   Python Cron   │
+       │    └─────────────┘         │  30s interval   │
+       │                            │  OpenWeatherMap │
+       │                            └────────────────┘
+       ▼
+┌──────────────────────────────────────────────────┐
+│       DATABASE - MongoDB                         │
+│                Port 27017                        │
+│   weatherDB: users, weathersCollection           │
+└──────────────────────────────────────────────────┘
 ```
 
-## 🎯 Features Principais
+## Features
 
-### ✅ Funcionalidades Implementadas
+### Dados Meteorológicos
+- Busca ao vivo por qualquer cidade do mundo (OpenWeatherMap API)
+- Coleta automática em background a cada 30s (Santos, BR)
+- Histórico de dados armazenado no MongoDB
+- Métricas: temperatura, umidade, vento, visibilidade, pressão
 
-#### Autenticação & Usuários
-- [x] Login com email/senha
-- [x] Registro de novo usuário
-- [x] JWT token refresh
-- [x] Hash de senhas (bcryptjs)
-- [x] Perfil de usuário
+### Dashboard
+- Busca de cidade com atualização dinâmica
+- Mapa interativo (Leaflet) com flyTo animado
+- Cards de métricas em tempo real
+- Tema Light e Dark com toggle e persistência
+- Design responsivo (mobile-first)
+- Tipografia Inter, ícones Lucide
 
-#### Dados Meteorológicos
-- [x] Coleta automática (60s)
-- [x] Histórico de dados
-- [x] Último registro
-- [x] Localização: São Paulo, BR
-- [x] Armazenamento MongoDB
+### Pokémon por Clima
+- Recomendação de Pokémon baseada no tipo climático atual
+- Busca por tipo via PokeAPI (`/type/{type}`)
+- Seleção aleatória entre pokémons do tipo correspondente
+- Cache de tipos para performance
+- Mapeamento: Clear -> Fire/Electric, Rain -> Water/Grass, Snow -> Ice/Steel, etc.
 
-#### Visualização
-- [x] Dashboard responsivo
-- [x] Mapa interativo (Leaflet)
-- [x] Indicadores de temperatura
-- [x] Velocidade do vento
-- [x] Umidade
-- [x] Visibilidade
-- [x] Pressão atmosférica
+### Análise com IA
+- Integração com OpenAI GPT
+- Insights automáticos sobre padrões climáticos
+- Classificação do dia e score de conforto
 
-#### Integração Pokémon
-- [x] Recomendação de Pokémon por clima
-- [x] Cache de Pokémon
-- [x] Exibição de stats
-- [x] Imagens dos Pokémon
+### Autenticação
+- Login e registro com email/senha
+- JWT com Passport
+- Hash de senhas (bcryptjs)
+- Rotas protegidas com Guards
 
-#### Análise com IA
-- [x] OpenAI GPT integration
-- [x] Insights de padrões climáticos
-- [x] Análise de tendências
+### Exportação
+- Download em CSV
+- Download em XLSX
 
-#### Exportação
-- [x] Download em Excel (.xlsx)
-- [x] Download em CSV (.csv)
-- [x] Histórico completo
+## Stack Tecnológica
 
-#### DevOps
-- [x] Docker containers
-- [x] Docker Compose
-- [x] Desenvolvimento hot-reload
-- [x] Production ready
+| Camada | Tecnologia |
+|--------|-----------|
+| **Frontend** | React 19, TypeScript, Vite, TailwindCSS, Radix UI, Leaflet, Lucide Icons |
+| **Backend** | NestJS 11, TypeScript, Mongoose, Passport JWT, OpenAI SDK |
+| **Worker** | Go, amqp091-go, net/http |
+| **Collector** | Python 3, pika, requests |
+| **Queue** | RabbitMQ 3 (AMQP) |
+| **Database** | MongoDB |
+| **DevOps** | Docker, Docker Compose |
 
-## 📊 Tecnologias por Camada
+## Como Iniciar
 
-### Frontend
-```
-React 19 + TypeScript + Vite
-├── UI: TailwindCSS + Radix UI
-├── Mapa: Leaflet + React-Leaflet
-├── Forms: React Hook Form + Zod
-├── Roteamento: React Router v7
-└── Estado: React Context
-```
-
-### Backend
-```
-Node.js + NestJS 11 + TypeScript
-├── Database: MongoDB + Mongoose
-├── Autenticação: JWT + Passport
-├── Validação: DTOs + class-validator
-├── Testes: Jest + Supertest
-└── ORM: Mongoose 8.20
-```
-
-### Queue
-```
-RabbitMQ 3
-├── Protocol: AMQP 0.9.1
-├── Durability: Enabled
-├── TTL: 1 hora
-└── Max Queue: 10k msgs
-```
-
-### Worker
-```
-Go 1.x
-├── AMQP: amqp091-go
-├── HTTP: net/http
-├── Performance: 1000+ msg/s
-└── Memory: ~50MB
-```
-
-### Collector
-```
-Python 3.x
-├── Queue: pika
-├── HTTP: requests
-├── Interval: 60 segundos
-└── Retry: automático
-```
-
-### Database
-```
-MongoDB
-├── Database: weatherDB
-├── Collections: users, weather
-├── Indexing: configurado
-└── TTL: 30 dias padrão
-```
-
-## 📈 Métricas de Performance
-
-| Métrica | Valor | Alvo |
-|---------|-------|------|
-| Frontend Build Size | ~150KB | <200KB ✅ |
-| Backend Startup | ~3s | <5s ✅ |
-| Worker Latency | <100ms | <500ms ✅ |
-| Collector Interval | 60s | 60s ✅ |
-| DB Query Time | ~50ms | <100ms ✅ |
-| API Response Time | ~200ms | <500ms ✅ |
-
-## 🔐 Segurança
-
-| Aspecto | Implementação |
-|---------|---------------|
-| **Autenticação** | JWT com Passport |
-| **Autorização** | Guards e Decorators |
-| **Senhas** | bcryptjs com salt |
-| **CORS** | Configurado |
-| **Validação** | DTOs e Zod |
-| **Env Vars** | .env file |
-| **HTTP Headers** | Security headers |
-
-## 📚 Documentação
-
-| Documento | Linhas | Tópicos |
-|-----------|--------|---------|
-| README.md | ~150 | Quick start |
-| README_COMPLETO.md | ~500 | Documentação completa |
-| DOCUMENTACAO_INDEX.md | ~300 | Índice e navegação |
-| front-end/README.md | ~350 | Frontend específico |
-| weather_nest_api/README.md | ~400 | Backend específico |
-| weather_golang_worker/README.md | ~250 | Worker específico |
-| python_collector/README.md | ~300 | Collector específico |
-
-**Total: ~2.250 linhas de documentação**
-
-## 🚀 Como Iniciar
-
-### Opção 1: Docker (Recomendado)
+### Docker (Recomendado)
 
 ```bash
-# 3 comandos = projeto rodando
 docker-compose up --build
-# Aguarde ~30s
+# Aguarde ~30s para todos os serviços subirem
 # Acesse: http://localhost:5173
 ```
 
-### Opção 2: Local (Desenvolvimento)
+### Local (Desenvolvimento)
 
 ```bash
 # Terminal 1 - Backend
@@ -238,162 +117,116 @@ cd front-end
 npm install
 npm run dev
 
-# Terminal 3 - Worker + Collector
+# Terminal 3 - Infraestrutura
 docker-compose up rabbitmq mongodb weather_cron weather_golang_worker
 ```
 
-## 🎓 Estrutura de Pastas
+### Variáveis de Ambiente
 
-```                       
-├── README.md                        # ⭐ COMECE AQUI
-├── README_COMPLETO.md              # Documentação completa
-├── DOCUMENTACAO_INDEX.md           # Índice de navegação
-├── RESUMO_EXECUTIVO.md             # Este arquivo
-├── docker-compose.yml              # Orquestração
-├── .env                            # Variáveis de ambiente
-│
-├── front-end/                      # React Frontend
-│   ├── src/
-│   ├── package.json
-│   ├── Dockerfile
-│   └── README.md
-│
-├── weather_nest_api/               # NestJS Backend
-│   ├── src/
-│   ├── package.json
-│   ├── Dockerfile.dev
-│   └── README.md
-│
-├── weather_golang_worker/          # Go Worker
-│   ├── main.go
-│   ├── Dockerfile
-│   └── README.md
-│
-└── python_collector/               # Python Collector
-    ├── weather.py
-    ├── Dockerfile
-    └── README.md
+Crie um arquivo `.env` na raiz:
+
+```env
+OPENWEATHER_API_KEY=sua_chave_openweathermap
+OPENAI_API_KEY=sua_chave_openai
+RABBITMQ_DEFAULT_USER=admin
+RABBITMQ_DEFAULT_PASS=admin
+RABBITMQ_URL=amqp://admin:admin@rabbitmq:5672/
+QUEUE_NAME=weather-data
+NODE_ENV=development
+NEST_API_URL=http://weather_nest_api:3000/api/weather/logs
 ```
 
-## 💻 Endpoints Principais
+## Endpoints da API
 
 ### Autenticação
 ```
-POST   /api/auth/login              Login com email/senha
-POST   /api/auth/register           Registrar novo usuário
+POST   /api/auth/login           Login com email/senha
+POST   /api/users                Registrar novo usuário
 ```
 
 ### Dados Meteorológicos
 ```
-GET    /api/weather                 Última leitura
-GET    /api/weather/logs            Histórico
-POST   /api/weather/logs            Postar novo dado (Worker)
-GET    /api/weather/export/excel    Exportar Excel
-GET    /api/weather/export/csv      Exportar CSV
+GET    /api/weather/live?city=   Busca ao vivo por cidade
+GET    /api/weather              Histórico (MongoDB)
+POST   /api/weather/logs         Recebe dados do Worker
+GET    /api/weather/insights     Análise com IA
+GET    /api/weather/export/csv   Exportar CSV
+GET    /api/weather/export/xlsx  Exportar XLSX
 ```
 
 ### Pokémon
 ```
-GET    /api/pokemon                 Listar Pokémon
-GET    /api/pokemon/:id             Detalhes de um Pokémon
+GET    /api/pokemon?weather=rain&limit=6   Pokémons por clima
+GET    /api/pokemon/:name                  Detalhes de um Pokémon
 ```
 
-## 🔄 Fluxo de Dados
+## Fluxo de Dados
 
 ```
-1. Python Collector (a cada 60s)
-   └─ Coleta: OpenWeatherMap API
-   └─ Publica: Mensagem JSON em RabbitMQ
+1. Collector Python (a cada 30s)
+   └─ Coleta dados de Santos via OpenWeatherMap
+   └─ Publica JSON na fila weather-data (RabbitMQ)
 
-2. RabbitMQ
-   └─ Armazena: Mensagem de forma durável
-   └─ Durabilidade: Persiste mesmo com restart
+2. Worker Go
+   └─ Consome mensagem da fila
+   └─ Transforma e valida o JSON
+   └─ POST /api/weather/logs no NestJS
 
-3. Go Worker
-   └─ Consome: Mensagem da fila
-   └─ Processa: Valida e transforma JSON
-   └─ Envia: POST /api/weather/logs
+3. NestJS Backend
+   └─ Salva no MongoDB (histórico)
+   └─ Endpoint /live busca qualquer cidade ao vivo
 
-4. NestJS Backend
-   └─ Recebe: POST com dados
-   └─ Valida: DTOs
-   └─ Armazena: MongoDB
-
-5. Frontend React
-   └─ Busca: GET /api/weather
-   └─ Exibe: Dashboard
-   └─ Mapeia: Leaflet Map
-   └─ Analisa: OpenAI
-
-6. Usuário
-   └─ Visualiza: Dados em tempo real
-   └─ Interage: Com o dashboard
-   └─ Exporta: Excel ou CSV
+4. Frontend React
+   └─ Busca dados via /api/weather/live?city=
+   └─ Exibe dashboard com métricas, mapa e pokémons
+   └─ Tema light/dark com persistência
 ```
 
-## 📅 Timeline & Milestones
+## Estrutura do Projeto
 
-| Fase | Status | Completo |
-|------|--------|----------|
-| 🎨 Arquitetura | ✅ | 100% |
-| 🔧 Setup Inicial | ✅ | 100% |
-| 🏗️ Infraestrutura | ✅ | 100% |
-| 👨‍💻 Development | ✅ | 100% |
-| 🧪 Testing | ✅ | 100% |
-| 📚 Documentation | ✅ | 100% |
-| 🚀 Deploy Ready | ✅ | 100% |
+```
+├── front-end/                 # React Frontend
+│   ├── src/
+│   │   ├── pages/             # Login, Register, Dashboard
+│   │   ├── components/ui/     # shadcn/ui components
+│   │   ├── contexts/          # ThemeProvider
+│   │   └── services/          # API calls
+│   ├── Dockerfile
+│   └── package.json
+│
+├── weather_nest_api/          # NestJS Backend
+│   ├── src/
+│   │   ├── weather/           # Weather module (CRUD, live, export)
+│   │   ├── pokemon/           # Pokemon module (by type/weather)
+│   │   ├── auth/              # Auth module (JWT)
+│   │   └── users/             # Users module
+│   ├── Dockerfile.dev
+│   └── package.json
+│
+├── weather_golang_worker/     # Go Worker
+│   ├── main.go
+│   └── Dockerfile
+│
+├── python_collector/          # Python Collector
+│   ├── weather.py
+│   └── Dockerfile
+│
+├── docker-compose.yml         # Orquestração
+└── .env                       # Variáveis de ambiente
+```
 
-## 🎁 Extras
+## Portas
 
-### Qualidade de Código
-- ✅ TypeScript 100%
-- ✅ ESLint configurado
-- ✅ Prettier formatação
-- ✅ Unit tests
-- ✅ E2E tests
-
-### Observabilidade
-- ✅ Logging estruturado
-- ✅ Error handling
-- ✅ Health checks
-- ✅ Docker logs
-
-### Developer Experience
-- ✅ Hot reload (Vite)
-- ✅ Watch mode (NestJS)
-- ✅ Mock data/seeds
-- ✅ Easy setup
-
-## 🤝 Contribuição
-
-1. Fork
-2. Branch (`git checkout -b feature/x`)
-3. Commit (`git commit -m "add: x"`)
-4. Push (`git push origin feature/x`)
-5. PR
-
-
-## 🎉 Conclusão
-
-**Projeto** é um exemplo completo de uma aplicação moderna, escalável e bem documentada, demonstrando:
-
-✅ **Arquitetura de Microsserviços**  
-✅ **Tecnologias Modernas**  
-✅ **Best Practices**  
-✅ **Documentação Profissional**  
-✅ **DevOps & Containerização**  
-✅ **Escalabilidade**  
-✅ **Segurança**  
-✅ **Performance**  
-
-Perfeito para portfolio, aprendizado ou como template para novos projetos!
+| Serviço | Porta |
+|---------|-------|
+| Frontend | http://localhost:5173 |
+| Backend API | http://localhost:3000 |
+| RabbitMQ | localhost:5672 (AMQP) / localhost:15672 (Management) |
+| MongoDB | localhost:27017 |
 
 ---
 
-**Desenvolvido por Talia em 2025**
+**Desenvolvido por Talia**
 
-**Versão**: 1.0.0  
-**Status**: 🟢 Production Ready  
-**Última atualização**: 3 de Dezembro de 2026
-
-
+**Versao**: 2.0.0
+**Status**: Production Ready
