@@ -118,6 +118,12 @@ export class WeatherController {
   }
   
   @UseGuards(AuthGuard('jwt'))
+  @Get("live")
+  async getLiveWeather(@Query('city') city: string = 'Santos') {
+    return await this.weatherService.fetchLiveWeather(city);
+  }
+
+  @UseGuards(AuthGuard('jwt'))
   @Get("export/csv")
   async exportCsv(@Res() res: Response) {
     const csv = await this.weatherService.exportCsv();

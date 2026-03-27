@@ -5,6 +5,7 @@ import { Model } from 'mongoose';
 import { Parser } from 'json2csv';
 import OpenAI from 'openai';
 import { flattenWeather } from '../utils/flattenWeatherRecord';
+import axios from 'axios';
 
 @Injectable()
 export class WeatherService {
@@ -24,6 +25,33 @@ export class WeatherService {
         const created = new this.weatherModel(data); 
         return created.save();
     };
+
+    async fetchLiveWeather(city: string) {
+        const apiKey = process.env.OPENWEATHER_API_KEY;
+        const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${apiKey}&units=metric&lang=pt_br`;
+
+        const { data } = await axios.get(url);
+
+        return {
+            coord: { lat: data.coord.lat, lon: data.coord.lon },
+            temp: data.main.temp,
+            feels_like: data.main.feels_like,
+            temp_max: data.main.temp_max,
+            temp_min: data.main.temp_min,
+            pressure: data.main.pressure,
+            humidity: data.main.humidity,
+            visibility: data.visibility,
+            wind: {
+                speed: data.wind.speed,
+                gust: data.wind.gust || 0,
+                deg: data.wind.deg,
+            },
+            location: data.name,
+            country: data.sys.country,
+            description: data.weather?.[0]?.description || '',
+            weather_type: data.weather?.[0]?.main?.toLowerCase() || 'clouds',
+        };
+    }
 
     async findAll() {
         const records = await this.weatherModel.find().sort({ createdAt: -1 });
@@ -47,6 +75,7 @@ export class WeatherService {
             },
             location: record.location || 'Desconhecida',
             description: record.weather_condition?.description || '',
+            weather_type: record.weather_condition?.type?.toLowerCase() || 'clouds',
         }));
     }
 

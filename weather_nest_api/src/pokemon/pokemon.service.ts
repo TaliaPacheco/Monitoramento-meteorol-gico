@@ -1,55 +1,80 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import axios from 'axios';
 
+export interface PokemonBasic {
+  name: string;
+  url: string;
+}
+
+export interface PokemonDetail {
+  id: number;
+  name: string;
+  types: string[];
+  image: string;
+}
 
 @Injectable()
 export class PokemonService {
-  private baseUrl = 'https://pokeapi.co/api/v2/pokemon';
+  private baseUrl = 'https://pokeapi.co/api/v2';
+  private typeCache = new Map<string, PokemonBasic[]>();
 
-  async getPokemons(page: number = 1, limit: number = 20) {
+  async getPokemonsByType(typeName: string): Promise<PokemonBasic[]> {
+    if (this.typeCache.has(typeName)) {
+      return this.typeCache.get(typeName)!;
+    }
+
     try {
-      if (page < 1 || limit < 1) {
-        throw new HttpException('Page e limit devem ser maiores que 0', HttpStatus.BAD_REQUEST);
-      }
-
-      if (limit > 100) {
-        limit = 100;
-      }
-
-      const offset = (page - 1) * limit;
-
-      const { data } = await axios.get(`${this.baseUrl}?offset=${offset}&limit=${limit}`);
-
-      return {
-        page,
-        limit,
-        total: data.count,
-        results: data.results
-      };
-    } catch (error) {
-      if (error instanceof HttpException) {
-        throw error;
-      }
-      throw new HttpException('Erro ao buscar pokémons', HttpStatus.INTERNAL_SERVER_ERROR);
+      const { data } = await axios.get(`${this.baseUrl}/type/${typeName}`);
+      const pokemons: PokemonBasic[] = data.pokemon.map((p: any) => ({
+        name: p.pokemon.name,
+        url: p.pokemon.url,
+      }));
+      this.typeCache.set(typeName, pokemons);
+      return pokemons;
+    } catch {
+      return [];
     }
   }
 
-  async getPokemonDetails(name: string) {
+  async getPokemonDetails(name: string): Promise<PokemonDetail> {
     try {
-      if (!name || name.trim() === '') {
-        throw new HttpException('Nome do pokémon é obrigatório', HttpStatus.BAD_REQUEST);
-      }
-
-      const { data } = await axios.get(`${this.baseUrl}/${name}`);
-      return data;
-    } catch (error) {
-      if (error instanceof HttpException) {
-        throw error;
-      }
+      const { data } = await axios.get(`${this.baseUrl}/pokemon/${name}`);
+      return {
+        id: data.id,
+        name: data.name,
+        types: data.types.map((t: any) => t.type.name),
+        image: data.sprites.other?.['official-artwork']?.front_default || data.sprites.front_default,
+      };
+    } catch (error: any) {
       if (error.response?.status === 404) {
         throw new HttpException('Pokémon não encontrado', HttpStatus.NOT_FOUND);
       }
       throw new HttpException('Erro ao buscar detalhes do pokémon', HttpStatus.INTERNAL_SERVER_ERROR);
     }
+  }
+
+  async getRandomPokemonsByTypes(types: string[], limit: number): Promise<PokemonDetail[]> {
+    const allPokemon: PokemonBasic[] = [];
+    const seen = new Set<string>();
+
+    for (const type of types) {
+      const pokemons = await this.getPokemonsByType(type);
+      for (const p of pokemons) {
+        if (!seen.has(p.name)) {
+          seen.add(p.name);
+          allPokemon.push(p);
+        }
+      }
+    }
+
+    // Shuffle and pick `limit` random pokemon
+    const shuffled = allPokemon.sort(() => Math.random() - 0.5);
+    const selected = shuffled.slice(0, limit);
+
+    const details = await Promise.all(
+      selected.map((p) => this.getPokemonDetails(p.name)),
+    );
+
+    return details;
   }
 }

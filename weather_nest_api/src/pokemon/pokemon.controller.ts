@@ -6,71 +6,47 @@ import { AuthGuard } from '@nestjs/passport';
 export class PokemonController {
   constructor(private readonly pokemonService: PokemonService) {}
 
-   private pokemonTypesByWeather: { [key: string]: string[] } = {
-    'clear': ['electric', 'fire', 'normal', 'flying', 'psychic'],
-    'clouds': ['water', 'flying', 'electric', 'ice'],
-    'rain': ['water', 'electric', 'grass', 'bug'],
-    'snow': ['ice', 'water', 'flying', 'ground'],
-    'thunderstorm': ['electric', 'water', 'flying'],
-    'drizzle': ['water', 'electric'],
-    'mist': ['water', 'ghost', 'psychic']
+  private pokemonTypesByWeather: Record<string, string[]> = {
+    clear: ['fire', 'electric', 'flying', 'normal', 'psychic'],
+    clouds: ['flying', 'normal', 'fairy', 'psychic'],
+    rain: ['water', 'electric', 'grass', 'bug'],
+    snow: ['ice', 'steel', 'water', 'ground'],
+    thunderstorm: ['electric', 'dragon', 'dark'],
+    drizzle: ['water', 'grass', 'bug'],
+    mist: ['ghost', 'psychic', 'fairy', 'poison'],
   };
 
-   private getWeatherConditionLabel(weather: string): string {
-    const labels: { [key: string]: string } = {
-      'clear': '☀️ Ensolarado',
-      'clouds': '☁️ Nublado',
-      'rain': '🌧️ Chuvoso',
-      'snow': '❄️ Nevado',
-      'thunderstorm': '⚡ Tempestade',
-      'drizzle': '🌦️ Garoa',
-      'mist': '🌫️ Névoa'
-    };
-    return labels[weather.toLowerCase()];
-  }
-  
+  private weatherLabels: Record<string, string> = {
+    clear: 'Ensolarado',
+    clouds: 'Nublado',
+    rain: 'Chuvoso',
+    snow: 'Nevado',
+    thunderstorm: 'Tempestade',
+    drizzle: 'Garoa',
+    mist: 'Névoa',
+  };
+
   @UseGuards(AuthGuard('jwt'))
   @Get()
   async list(
-    @Query('page') page: string = '1',
     @Query('limit') limit: string = '6',
-    @Query('weather') weather: string = 'clouds'
+    @Query('weather') weather: string = 'clouds',
   ) {
-    const pageNum = parseInt(page, 10);
-    const limitNum = parseInt(limit, 10);
+    const limitNum = Math.min(parseInt(limit, 10) || 6, 12);
+    const weatherKey = weather.toLowerCase();
+    const types = this.pokemonTypesByWeather[weatherKey] || this.pokemonTypesByWeather['clouds'];
+    const label = this.weatherLabels[weatherKey] || 'Nublado';
 
-    if (isNaN(pageNum) || isNaN(limitNum)) {
-      throw new BadRequestException('Page e limit devem ser números válidos');
-    }
-
-    const result = await this.pokemonService.getPokemons(pageNum, limitNum);
-    const weatherLower = weather.toLowerCase();
-    const allowedTypes = this.pokemonTypesByWeather[weatherLower];
-
-    const detailedPokemons = await Promise.all(
-      result.results.map(async (pokemon: any) => {
-        const details = await this.pokemonService.getPokemonDetails(pokemon.name);
-        return {
-          id: details.id,
-          name: details.name,
-          types: details.types.map((t: any) => t.type.name),
-          image: details.sprites.other['official-artwork'].front_default || details.sprites.front_default,
-          stats: details.stats,
-          weatherCondition: this.getWeatherConditionLabel(weatherLower)
-          
-        };
-      })
-    );
-
-    const filteredPokemons = detailedPokemons.filter(pokemon =>
-      pokemon.types.some(type => allowedTypes.includes(type))
-    );
+    const pokemons = await this.pokemonService.getRandomPokemonsByTypes(types, limitNum);
 
     return {
-      page: pageNum,
-      limit: limitNum,
-      total: filteredPokemons.length,
-      data: filteredPokemons
+      weather: weatherKey,
+      weatherLabel: label,
+      total: pokemons.length,
+      data: pokemons.map((p) => ({
+        ...p,
+        weatherCondition: label,
+      })),
     };
   }
 
