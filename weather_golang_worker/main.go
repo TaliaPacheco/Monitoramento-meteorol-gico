@@ -132,10 +132,22 @@ func main() {
 	}
 	defer ch.Close()
 
+	_, err = ch.QueueDeclare(
+		queueName,
+		true,  // durable
+		false, // autoDelete
+		false, // exclusive
+		false, // noWait
+		nil,
+	)
+	if err != nil {
+		log.Fatal("[✗ ERRO] Falha ao declarar fila:", err)
+	}
+
 	msgs, err := ch.Consume(
 		queueName,
 		"go-worker",
-		false, 
+		false,
 		false,
 		false,
 		false,

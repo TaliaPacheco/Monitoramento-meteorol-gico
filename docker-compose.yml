@@ -10,10 +10,10 @@ services:
       RABBITMQ_DEFAULT_PASS: admin
     healthcheck:
       test: "rabbitmq-diagnostics -q check_port_connectivity"
-      interval: 1s
-      timeout: 1s
-      retries: 10
-      start_period: 5s
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
 
@@ -53,13 +53,14 @@ services:
     restart: always
 
   weather_golang_worker:
-    build: 
+    build:
       context: "./weather_golang_worker"
       dockerfile: Dockerfile
     container_name: weather_worker
     depends_on:
       rabbitmq:
         condition: service_healthy
+    restart: always
     environment:
       RABBITMQ_URL: amqp://admin:admin@rabbitmq:5672/
       QUEUE_NAME: weather-data

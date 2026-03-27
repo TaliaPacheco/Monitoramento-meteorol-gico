@@ -1,10 +1,10 @@
 import { NestFactory } from '@nestjs/core';
-import { WeatherModule } from './weather/weather.module';
+import { AppModule } from './app.module';
 import { UsersService } from './users/users.service';
 import { createDefaultUser } from './users/user.seed';
 
 async function bootstrap() {
-  const app = await NestFactory.create(WeatherModule);
+  const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('api');
   app.enableCors({
     origin: '*',
